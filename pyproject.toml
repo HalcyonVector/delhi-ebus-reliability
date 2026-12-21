@@ -1,0 +1,40 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "delhi-ebus-reliability"
+version = "0.1.0"
+requires-python = ">=3.12"
+dependencies = [
+  "fastapi>=0.115,<1",
+  "gtfs-realtime-bindings>=1.0,<3",
+  "httpx>=0.28,<1",
+  "lightgbm>=4.5,<5",
+  "numpy>=1.26,<3",
+  "pandas>=2.2,<3",
+  "pyarrow>=18,<25",
+  "scipy>=1.13,<2",
+  "scikit-learn>=1.5,<2",
+  "statsmodels>=0.14,<1",
+  "tzdata>=2024.1",
+  "uvicorn>=0.32,<1",
+  "zstandard>=0.23,<1",
+  "python-dotenv>=1,<2",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8,<10", "ruff>=0.9,<1"]
+archive = ["py7zr>=1,<2"]
+
+[project.scripts]
+ebus = "ebus.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.ruff]
+line-length = 110
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

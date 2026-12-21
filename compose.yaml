@@ -1,0 +1,19 @@
+services:
+  collector:
+    profiles: [live]
+    build: .
+    restart: unless-stopped
+    init: true
+    env_file: .env
+    command: ["collect", "--feed", "${EBUS_FEED:-chartr}"]
+    volumes:
+      - ./data:/app/data
+  api:
+    build: .
+    restart: unless-stopped
+    command: ["serve", "--host", "0.0.0.0"]
+    volumes:
+      - ./data:/app/data:ro
+      - ./artifacts:/app/artifacts:ro
+    ports:
+      - "127.0.0.1:8000:8000"

@@ -1,0 +1,4 @@
+depot_id,name,lat,lon,radius_m,source
+DTC_HASANPUR,Hasanpur Depot,28.635727,77.308463,125,https://www.delhitransco.in/WriteReadData/userfiles/file/Expression%20of%20Intrest%20.pdf#page=21
+DTC_KESHOPUR,Keshopur Depot,28.653209,77.088302,110,https://www.delhitransco.in/WriteReadData/userfiles/file/Expression%20of%20Intrest%20.pdf#page=22
+DTC_SEEMAPURI,Seemapuri Depot,28.685035,77.331238,100,https://dtl.gov.in/WriteReadData/Tender/DTL-0223-191126%281%29.PDF#page=174
