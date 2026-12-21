@@ -32,6 +32,15 @@ REQUIRED = {
 }
 CONTROL_LABELS = {"withdrawal", "normal_service", "layover", "traffic", "gps_dropout"}
 TRACE_COLUMNS = ["vehicle_id", "ts", "lat", "lon", "speed", "route_id", "trip_id"]
+COMMUNITY_COLUMNS = {
+    "vehicle_id": "vehicle_id",
+    "timestamp": "ts",
+    "position_latitude": "lat",
+    "position_longitude": "lon",
+    "position_speed": "speed",
+    "trip_route_id": "route_id",
+    "trip_trip_id": "trip_id",
+}
 
 
 def _timestamp(value):
@@ -76,18 +85,36 @@ def read_incidents(path):
     return frame
 
 
-def _archive_trace(directory, key, start, end):
+def _community_rows(path, key, start, end):
+    frame = pd.read_parquet(
+        path,
+        columns=list(COMMUNITY_COLUMNS),
+        filters=[("timestamp", ">=", start), ("timestamp", "<=", end)],
+    ).rename(columns=COMMUNITY_COLUMNS)
+    return frame.loc[frame.vehicle_id.map(registration).eq(key), TRACE_COLUMNS].itertuples(
+        index=False, name=None
+    )
+
+
+def _archive_trace(directory, key, start, end, community_archive=None):
     rows, names = [], []
     calendar_day = datetime.fromtimestamp(start, DELHI).date()
     last_day = datetime.fromtimestamp(end, DELHI).date()
     while calendar_day <= last_day:
         path = directory / f"bus_movements_{calendar_day:%Y_%m_%d}.db"
+        community_path = (
+            community_archive / f"{calendar_day.isoformat()}.parquet" if community_archive else None
+        )
         if path.is_file():
             with closing(connect_readonly(path)) as connection:
                 rows.extend(
                     connection.execute(
                         """SELECT vehicle_id, CAST(timestamp AS INTEGER), CAST(lat AS REAL), CAST(lng AS REAL),
-                              speed, route_id, trip_id
+                              speed,
+                              CASE WHEN typeof(route_id) IN ('integer', 'real')
+                                  THEN CAST(CAST(route_id AS INTEGER) AS TEXT)
+                                  ELSE route_id END,
+                              trip_id
                        FROM vehicle_feed WHERE
                          upper(replace(replace(trim(vehicle_id), ' ', ''), '-', '')) = ?
                          AND CAST(timestamp AS INTEGER) BETWEEN ? AND ?""",
@@ -95,10 +122,13 @@ def _archive_trace(directory, key, start, end):
                     )
                 )
             names.append(path.name)
+        elif community_path is not None and community_path.is_file():
+            rows.extend(_community_rows(community_path, key, start, end))
+            names.append(community_path.name)
         calendar_day += timedelta(days=1)
     trace = pd.DataFrame(rows, columns=TRACE_COLUMNS).drop_duplicates("ts").sort_values("ts")
     trace = trace[trace.lat.abs().le(90) & trace.lon.abs().le(180) & (trace.lat.ne(0) | trace.lon.ne(0))]
-    return trace, names
+    return trace.astype({"route_id": "string", "trip_id": "string"}), names
 
 
 def _distance(lat, lon, incident):
@@ -133,9 +163,6 @@ def _replay(trace, incident, mapping, depots, rules, polls, source):
     raw = trace[trace.ts.map(service_day).eq(day)].copy()
     if raw.empty or polls.empty:
         return []
-    raw["route_id"] = raw.route_id.map(
-        lambda value: str(int(value)) if isinstance(value, (int, float)) and np.isfinite(value) else None
-    )
     raw = raw.assign(direction=-1, start_date=None, start_time=None, timestamp_kind="vehicle")
     matched, _ = reconstruct_vehicle(raw, mapping, depots, rules)
     health = FeedHealth(polls, day, rules)
@@ -166,7 +193,16 @@ def _replay(trace, incident, mapping, depots, rules, polls, source):
     return found
 
 
-def link(reports: Path, output: Path, archive: Path, destination: Path, *, static=None, depot_path=None):
+def link(
+    reports: Path,
+    output: Path,
+    archive: Path,
+    destination: Path,
+    *,
+    static=None,
+    depot_path=None,
+    community_archive=None,
+):
     incidents = read_incidents(reports)
     release = current_release(output)
     candidates = pd.read_parquet(release / "events.parquet")
@@ -208,6 +244,7 @@ def link(reports: Path, output: Path, archive: Path, destination: Path, *, stati
                 incident.vehicle_key,
                 incident.start_ts - 1800,
                 incident.end_ts + 1800,
+                community_archive,
             )
         local = trace[trace.ts.between(incident.start_ts, incident.end_ts)].copy()
         distances = _distance(local.lat, local.lon, incident)
@@ -240,7 +277,7 @@ def link(reports: Path, output: Path, archive: Path, destination: Path, *, stati
             and incident.cause_class == "mechanical"
         )
         replay = []
-        if static is not None and incident.vehicle_key and not trace.empty:
+        if static is not None and not trace.empty and all(name.endswith(".db") for name in archives):
             day_receipts = receipts[receipts.service_day.eq(str(service_day(incident.reference_ts)))]
             replay = _replay(trace, incident, mapping, depots, rules, day_receipts, manifest["feed"])
             replays.extend(replay)

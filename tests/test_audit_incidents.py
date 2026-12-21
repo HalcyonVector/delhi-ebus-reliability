@@ -8,7 +8,7 @@ import pandas as pd
 
 from ebus.audit import _anchors
 from ebus.events import tracked_holds
-from ebus.incidents import assemble_verified_labels, link
+from ebus.incidents import _archive_trace, assemble_verified_labels, link
 from ebus.reconstruct import FeedHealth, Rules
 from ebus.storage import day_start
 
@@ -147,3 +147,40 @@ def test_tracked_hold_is_emitted_while_positions_are_still_arriving():
     assert hits[0]["tracked_stationary_hold"] and not hits[0]["stationary_disappearance"]
     assert start + 1450 <= hits[0]["event_ts"] <= start + 1530
     assert hits[0]["event_ts"] < trace.ts.max()
+
+
+def test_incident_archive_can_match_sparse_community_positions(tmp_path):
+    stamp = int(datetime.fromisoformat("2026-12-12T09:34:00+05:30").timestamp())
+    community = tmp_path / "community"
+    community.mkdir()
+    file = community / "2026-12-12.parquet"
+    pd.DataFrame(
+        {
+            "vehicle_id": ["DL-1PD 5232", "DL-1PD 5232", "DL1PD5232", "DL1PD5233"],
+            "timestamp": [stamp - 3600, stamp, stamp, stamp + 5],
+            "position_latitude": [28.53] * 4,
+            "position_longitude": [77.08] * 4,
+            "position_speed": [0] * 4,
+            "trip_route_id": ["42"] * 4,
+            "trip_trip_id": ["run"] * 4,
+        }
+    ).to_parquet(file, index=False)
+    trace, files = _archive_trace(tmp_path, "DL1PD5232", stamp - 30, stamp + 30, community)
+    assert files == [file.name]
+    assert trace.ts.tolist() == [stamp]
+    assert trace.route_id.tolist() == ["42"]
+
+    path = tmp_path / "bus_movements_2026_12_12.db"
+    with closing(sqlite3.connect(path)) as connection, connection:
+        connection.execute(
+            "CREATE TABLE vehicle_feed (vehicle_id, timestamp, lat, lng, speed, route_id REAL, trip_id)"
+        )
+        connection.execute(
+            "INSERT INTO vehicle_feed VALUES (?, ?, ?, ?, ?, ?, ?)",
+            ("DL1PD5232", stamp - 1, 28.53, 77.08, 0, 43, "primary-run"),
+        )
+    primary, files = _archive_trace(tmp_path, "DL1PD5232", stamp - 30, stamp + 30, community)
+    assert files == [path.name]
+    assert primary.ts.tolist() == [stamp - 1]
+    assert primary.route_id.dtype == trace.route_id.dtype
+    assert pd.concat([primary, trace]).route_id.tolist() == ["43", "42"]

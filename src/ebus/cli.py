@@ -122,6 +122,11 @@ def parser():
     )
     link.add_argument("reports", type=Path)
     link.add_argument("--archive", type=Path, default=Path("data/inputs"))
+    link.add_argument(
+        "--community-archive",
+        type=Path,
+        help="Fallback directory of dated community position Parquet files, for GPS corroboration",
+    )
     link.add_argument("--destination", type=Path, required=True)
     link.add_argument(
         "--gtfs", type=Path, help="Replay the event detector on identified archive vehicle traces"
@@ -341,6 +346,7 @@ def dispatch(args):
             args.destination,
             static=args.gtfs,
             depot_path=args.depots,
+            community_archive=args.community_archive,
         )
     elif args.command == "verified-labels":
         from .incidents import assemble_verified_labels
