@@ -194,3 +194,5 @@ svg text { font-family: var(--font-body); }
 @media (prefers-reduced-motion: reduce) {
   ::view-transition-old(*), ::view-transition-new(*), ::view-transition-group(*) { animation-duration: 0s !important; animation-delay: 0s !important; }
 }
+
+.sections-pending { min-height: 100dvh; }

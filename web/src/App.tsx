@@ -1,13 +1,24 @@
-import {Component, Suspense, use, ViewTransition, type ReactNode} from 'react';
+import {Component, lazy, Suspense, use, useEffect, ViewTransition, type ReactNode} from 'react';
 import {Heading} from '@astryxdesign/core/Heading';
 import {Stack} from '@astryxdesign/core/Stack';
 import {Text} from '@astryxdesign/core/Text';
 import {loadAnalysis} from './data';
 import {Nav, Footer} from './sections/Chrome';
 import {Hero} from './sections/Hero';
-import {Audit, Review, Telemetry} from './sections/Observe';
-import {Model} from './sections/Model';
-import {Gates, Heat, Incident, Ledger} from './sections/Evidence';
+
+// Everything below the hero loads as its own chunks, fetched as soon as the page starts.
+const Observe = lazy(() => import('./sections/Observe').then((m) => ({default: m.ObserveSections})));
+const Model = lazy(() => import('./sections/Model').then((m) => ({default: m.Model})));
+const Evidence = lazy(() => import('./sections/Evidence').then((m) => ({default: m.EvidenceSections})));
+
+/** Sections arrive after first paint, so honour a #section link once they exist. */
+function HashScroll() {
+  useEffect(() => {
+    const id = decodeURIComponent(location.hash.slice(1));
+    if (id) document.getElementById(id)?.scrollIntoView();
+  }, []);
+  return null;
+}
 
 function Page() {
   const data = use(loadAnalysis());
@@ -15,14 +26,12 @@ function Page() {
     <>
       <main id="top">
         <Hero data={data} />
-        <Telemetry data={data} />
-        <Review data={data} />
-        <Audit data={data} />
-        <Model data={data} />
-        <Incident data={data} />
-        <Ledger data={data} />
-        <Heat data={data} />
-        <Gates data={data} />
+        <Suspense fallback={<section className="sections-pending" aria-busy="true" />}>
+          <Observe data={data} />
+          <Model data={data} />
+          <Evidence data={data} />
+          <HashScroll />
+        </Suspense>
       </main>
       <Footer data={data} />
     </>

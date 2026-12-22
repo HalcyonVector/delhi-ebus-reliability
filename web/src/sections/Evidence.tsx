@@ -347,3 +347,14 @@ export function Gates({data}: {data: any}) {
     </section>
   );
 }
+
+export function EvidenceSections({data}: {data: any}) {
+  return (
+    <>
+      <Incident data={data} />
+      <Ledger data={data} />
+      <Heat data={data} />
+      <Gates data={data} />
+    </>
+  );
+}

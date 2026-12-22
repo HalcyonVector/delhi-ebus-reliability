@@ -225,3 +225,13 @@ export function Audit({data}: {data: any}) {
     </section>
   );
 }
+
+export function ObserveSections({data}: {data: any}) {
+  return (
+    <>
+      <Telemetry data={data} />
+      <Review data={data} />
+      <Audit data={data} />
+    </>
+  );
+}

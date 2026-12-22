@@ -28,12 +28,14 @@ export function Nav() {
       },
       {rootMargin: '-45% 0px -50% 0px'},
     );
+    // Sections load as separate chunks, so watch for them to appear.
     const watch = () => NAV.forEach(([id]) => document.getElementById(id) && observer.observe(document.getElementById(id)!));
     watch();
-    const late = window.setTimeout(watch, 1500);
+    const arrivals = new MutationObserver(watch);
+    arrivals.observe(document.body, {childList: true, subtree: true});
     return () => {
       observer.disconnect();
-      window.clearTimeout(late);
+      arrivals.disconnect();
     };
   }, []);
   const index = NAV.findIndex(([id]) => id === at);
