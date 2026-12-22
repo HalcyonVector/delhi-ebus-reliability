@@ -8,7 +8,7 @@ Built with Python 3.12, pandas, Parquet, scikit-learn and LightGBM for the pipel
 
 Live demo: [halcyonvector.github.io/delhi-ebus-reliability](https://halcyonvector.github.io/delhi-ebus-reliability/)
 
-![The analysis page: a DTC destination board asking "Did this bus break down?", the verdict in plain words, and 1,082,143 GPS fixes from 393 buses on 28 October replayed hour by hour over Delhi](docs/screenshots/hero.png)
+![The live analysis page: a DTC destination board asking "Did this bus break down?", the verdict in plain words, and 28 October GPS fixes replayed hour by hour over Delhi, here at 09:00 with 375 buses reporting](docs/screenshots/hero.png)
 
 ---
 
