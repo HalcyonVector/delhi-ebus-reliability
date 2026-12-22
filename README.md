@@ -6,7 +6,7 @@ Built with Python 3.12, pandas, Parquet, scikit-learn and LightGBM for the pipel
 
 > **What it's for:** measuring, honestly and with denominators, which parts of bus reliability public GPS can observe today (stops, disappearances, early turnbacks) and which it cannot yet (why a bus stopped), so the next data request to the operator is a specific one.
 
-Live demo: not hosted yet. Run it locally with `ebus web-export` and `npm --prefix web run dev` (see Quick Start).
+Live demo: [halcyonvector.github.io/delhi-ebus-reliability](https://halcyonvector.github.io/delhi-ebus-reliability/)
 
 ![The analysis page: a DTC destination board asking "Did this bus break down?", the verdict in plain words, and 1,082,143 GPS fixes from 393 buses on 28 October replayed hour by hour over Delhi](docs/screenshots/hero.png)
 
@@ -158,7 +158,7 @@ docs/screenshots/              README screenshots
 1. **Ingest.** Live polls (OTD or the Transport Stack gateway) are stored as content-addressed receipts in SQLite and roll over to Zstandard Parquet at 03:00 IST. Historical days come from the archive by HTTP range, with availability estimated from observed 30-second bins.
 2. **Process.** Positions are reconstructed into service, exposure and candidate events, then written as an immutable release with a provenance manifest.
 3. **Evaluate.** The audit, the follow-up model and the incident linkage read a release and write their own artifacts under `artifacts/`.
-4. **Publish.** `ebus web-export` condenses a release and its artifacts into one JSON bundle (about 1.25 MB: an hourly density grid for the hero day, telemetry, review and audit counts, precision-recall curves, the incident trace and its GTFS context). The page is a static Vite build that fetches only that file, so it can be hosted anywhere static files are served. The FastAPI service stays on localhost for internal traces.
+4. **Publish.** `ebus web-export` condenses a release and its artifacts into one JSON bundle (about 1.25 MB: an hourly density grid for the hero day, telemetry, review and audit counts, precision-recall curves, the incident trace and its GTFS context). The page is a static Vite build that fetches only that file; a GitHub Actions workflow builds it and deploys it to GitHub Pages on every push to main that touches web/. The FastAPI service stays on localhost for internal traces.
 
 ---
 
@@ -192,7 +192,6 @@ Model thresholds were fixed before each frozen evaluation, and test sets are veh
 - A sourced fleet registry with fuel type per registration, to open the fuel gate.
 - A May to June collection to test the heat-spell hypothesis.
 - Route-level congestion context, to separate traffic holds from mechanical ones.
-- Hosting the static page with the October bundle.
 
 ---
 
