@@ -10,6 +10,7 @@ import pyarrow as pa
 import pyarrow.parquet as pq
 
 DELHI = ZoneInfo("Asia/Kolkata")
+TORONTO = ZoneInfo("America/Toronto")
 POSITION = pa.schema(
     [
         ("vehicle_id", pa.string()),
@@ -59,8 +60,8 @@ CREATE TABLE IF NOT EXISTS latest (
 """
 
 
-def service_day(ts: float) -> date:
-    return (datetime.fromtimestamp(ts, DELHI) - timedelta(hours=3)).date()
+def service_day(ts: float, timezone: ZoneInfo = DELHI) -> date:
+    return (datetime.fromtimestamp(ts, timezone) - timedelta(hours=3)).date()
 
 
 def day_start(day: date) -> int:
@@ -97,6 +98,7 @@ class Store:
             raise ValueError("Invalid feed name")
         self.root = root
         self.source = source
+        self.timezone = TORONTO if source == "ttc" else DELHI
 
     def spool(self, day: date) -> Path:
         return self.root / "spool" / self.source / f"{day}.sqlite"
@@ -116,11 +118,15 @@ class Store:
             connection.execute("PRAGMA foreign_keys=ON")
             connection.execute("PRAGMA cache_size=-65536")
             connection.executescript(DDL)
+            if self.source == "ttc":
+                connection.execute(
+                    "CREATE INDEX IF NOT EXISTS positions_route_time ON positions (route_id, ts)"
+                )
             with connection:
                 yield connection
 
     def record(self, poll: tuple, observations: list[tuple]):
-        day = service_day(poll[0])
+        day = service_day(poll[0], self.timezone)
         self.mark_dirty(day)
         with self.writer(day) as db:
             if db.execute("SELECT 1 FROM polls WHERE poll_ts = ?", (poll[0],)).fetchone() is None:

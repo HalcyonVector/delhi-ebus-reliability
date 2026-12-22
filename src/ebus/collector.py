@@ -15,7 +15,7 @@ import zstandard
 from google.protobuf.message import DecodeError
 from google.transit import gtfs_realtime_pb2 as gtfs_rt
 
-from .storage import Store, atomic_path, service_day
+from .storage import DELHI, Store, atomic_path, service_day
 
 LOG = logging.getLogger(__name__)
 OTD_TERMS = "https://otd.delhi.gov.in/static/assets/terms-and-conditions.pdf"
@@ -30,6 +30,12 @@ FEEDS = {
         "",
         "x-api-key",
         STACK_PORTAL,
+    ),
+    "ttc": (
+        "https://gtfsrt.ttc.ca/vehicles/position?format=binary",
+        "",
+        "",
+        "https://open.toronto.ca/dataset/ttc-gtfs-realtime-gtfs-rt/",
     ),
 }
 
@@ -55,14 +61,17 @@ class Feed:
             os.getenv(f"{prefix}_AUTH_HEADER", header),
             os.getenv(f"{prefix}_TERMS", terms),
         )
-        if not feed.key:
-            raise ValueError(f"Set {prefix}_API_KEY using your provider-issued credentials.")
-        if bool(feed.query) == bool(feed.header):
-            raise ValueError("Configure exactly one authentication method per feed.")
+        if query or header:
+            if not feed.key:
+                raise ValueError(f"Set {prefix}_API_KEY using your provider-issued credentials.")
+            if bool(feed.query) == bool(feed.header):
+                raise ValueError("Configure exactly one authentication method per feed.")
+        elif feed.key or feed.query or feed.header:
+            raise ValueError(f"The public {name} feed uses no API credentials.")
         parts = urlsplit(feed.url)
         if parts.scheme != "https" or not parts.hostname or parts.username or parts.password:
             raise ValueError("Feed endpoints must be HTTPS URLs without embedded credentials.")
-        if feed.key in feed.url or (feed.query and feed.query in httpx.URL(feed.url).params):
+        if (feed.key and feed.key in feed.url) or (feed.query and feed.query in httpx.URL(feed.url).params):
             raise ValueError("Keep the feed credential in its API_KEY environment variable.")
         return feed
 
@@ -86,13 +95,14 @@ def valid_coords(lat, lon):
     )
 
 
-def parse_snapshot(payload: bytes, poll_ts: int, max_age: int = 180):
+def parse_snapshot(payload: bytes, poll_ts: int, max_age: int = 180, *, timezone=DELHI):
     message = gtfs_rt.FeedMessage.FromString(payload)
     if not message.IsInitialized() or message.header.incrementality != gtfs_rt.FeedHeader.FULL_DATASET:
         raise ValueError("Expected a complete GTFS-RT snapshot")
     feed_ts = message.header.timestamp or None
     if feed_ts and not poll_ts - max_age <= feed_ts <= poll_ts + 60:
         return "stale", feed_ts, []
+    partition = service_day(poll_ts, timezone)
     observations = {}
     for entity in message.entity:
         if entity.is_deleted or not entity.HasField("vehicle"):
@@ -107,7 +117,7 @@ def parse_snapshot(payload: bytes, poll_ts: int, max_age: int = 180):
         ):
             continue
         ts = report.timestamp or feed_ts or poll_ts
-        if not poll_ts - max_age <= ts <= poll_ts + 60 or service_day(ts) != service_day(poll_ts):
+        if not poll_ts - max_age <= ts <= poll_ts + 60 or service_day(ts, timezone) != partition:
             continue
         kind = "vehicle" if report.timestamp else "feed" if feed_ts else "receipt"
         speed = position.speed if position.HasField("speed") and 0 <= position.speed <= 60 else None
@@ -162,7 +172,7 @@ def poll(client: httpx.Client, store: Store, feed: Feed, archive: bool = True):
     fetched = int(time.time())
     if payload is not None:
         try:
-            status, feed_ts, observations = parse_snapshot(payload, fetched)
+            status, feed_ts, observations = parse_snapshot(payload, fetched, timezone=store.timezone)
         except (DecodeError, ValueError, OverflowError, OSError):
             message = "Invalid or unsupported GTFS-RT snapshot"
         digest = archive_payload(store.root, feed.name, payload) if archive else sha256(payload).hexdigest()
@@ -183,30 +193,36 @@ def flush_closed(store: Store, active: date):
             LOG.info("Exported %s", output)
 
 
-def collect(root: Path, name: str, seconds: int, once: bool, archive: bool):
+def collect(
+    root: Path, name: str, seconds: int, once: bool, archive: bool, *, duration: int | None = None, stop=None
+):
     # HTTPX INFO access logs include query strings. OTD authenticates in the query.
     logging.getLogger("httpx").setLevel(logging.WARNING)
     feed = Feed.from_env(name)
     if seconds < 30:
         raise ValueError("Polling interval must be at least 30 seconds")
+    if duration is not None and duration <= 0:
+        raise ValueError("Capture duration must be positive")
     store = Store(root, name)
-    contact = os.getenv("CONTACT_EMAIL", "").strip()
+    contact = os.getenv("CONTACT_EMAIL", "").strip() if feed.key else ""
     agent = f"DelhiEBusReliability/0.1 (+mailto:{contact})" if contact else "DelhiEBusReliability/0.1"
     failures = 0
     export_day = None
+    stop_at = time.monotonic() + duration if duration is not None else math.inf
+    healthy = False
     with (
         httpx.Client(timeout=20, headers={"User-Agent": agent}, follow_redirects=False) as client,
         ThreadPoolExecutor(max_workers=1, thread_name_prefix="parquet-export") as executor,
     ):
         export = None
-        while True:
+        while time.monotonic() < stop_at and (stop is None or not stop.is_set()):
             start = time.monotonic()
             status, code, delay = poll(client, store, feed, archive)
             if code in {401, 403, 404, 410} or (code is not None and 300 <= code < 400):
                 raise ValueError(
                     f"{name} returned HTTP {code}. Check the endpoint and access in the provider portal."
                 )
-            active = service_day(time.time())
+            active = service_day(time.time(), store.timezone)
             if once:
                 flush_closed(store, active)
                 store.export(active)
@@ -222,4 +238,16 @@ def collect(root: Path, name: str, seconds: int, once: bool, archive: bool):
                 export = executor.submit(flush_closed, store, active)
                 export_day = active
             failures = 0 if status == "ok" else min(failures + 1, 5)
-            time.sleep(max(seconds * 2**failures - (time.monotonic() - start), delay, 0))
+            healthy |= status == "ok"
+            elapsed = time.monotonic()
+            pause = min(max(seconds * 2**failures - (elapsed - start), delay, 0), max(stop_at - elapsed, 0))
+            if stop is None:
+                time.sleep(pause)
+            else:
+                stop.wait(pause)
+        active = service_day(time.time(), store.timezone)
+        if store.spool(active).exists():
+            if export is not None:
+                export.result()
+            store.export(active)
+        return healthy

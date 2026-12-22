@@ -25,9 +25,10 @@ def parser():
     known_feeds = ["otd", "chartr", "stack_archive", "stack_archive_sample", "demo"]
 
     collect = commands.add_parser("collect", help="Capture and archive GTFS-RT on an always-on host")
-    collect.add_argument("--feed", choices=["otd", "chartr"], required=True)
+    collect.add_argument("--feed", choices=["otd", "chartr", "ttc"], required=True)
     collect.add_argument("--interval", type=int, default=30)
     collect.add_argument("--once", action="store_true")
+    collect.add_argument("--duration", type=int, help="End capture after this many seconds")
     collect.add_argument(
         "--hash-only", action="store_true", help="Capture hashes without storing payload bytes"
     )
@@ -35,7 +36,7 @@ def parser():
     export = commands.add_parser(
         "export-day", help="Export a consistent daily Parquet snapshot from the spool"
     )
-    export.add_argument("--feed", choices=known_feeds, required=True)
+    export.add_argument("--feed", choices=[*known_feeds, "ttc"], required=True)
     export.add_argument("day", type=date_arg)
 
     coverage = commands.add_parser("coverage", help="Compare observed fleet IDs and operator coverage")
@@ -162,6 +163,10 @@ def parser():
     release.add_argument("--destination", type=Path, default=Path("artifacts/dataset"))
     release.add_argument("--include-event-locations", action="store_true")
 
+    web = commands.add_parser("web-export", help="Write the aggregate JSON bundle for the analysis site")
+    web.add_argument("--destination", type=Path, default=Path("web/public/data"))
+    web.add_argument("--hero-day", default="2026-10-28")
+
     serve = commands.add_parser("serve", help="Serve the dashboard and review API")
     serve.add_argument("--host", default="127.0.0.1")
     serve.add_argument("--port", type=int, default=8000)
@@ -195,7 +200,9 @@ def dispatch(args):
     if args.command == "collect":
         from .collector import collect
 
-        if not collect(args.data, args.feed, args.interval, args.once, not args.hash_only):
+        if not collect(
+            args.data, args.feed, args.interval, args.once, not args.hash_only, duration=args.duration
+        ):
             raise ValueError("The feed did not return a healthy snapshot")
     elif args.command == "export-day":
         from .storage import Store
@@ -374,6 +381,10 @@ def dispatch(args):
                 include_locations=args.include_event_locations,
             )
         }
+    elif args.command == "web-export":
+        from .webexport import build
+
+        print(build(args.output, args.data, args.destination, args.hero_day))
     elif args.command == "serve":
         import uvicorn
 

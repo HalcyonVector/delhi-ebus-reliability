@@ -1,12 +1,94 @@
-# Delhi E-Bus Reliability
+# Delhi E-Bus Reliability: What Public Bus GPS Can Prove About Breakdowns
 
-This project reconstructs bus service from GPS observations and looks for disruptions that can be reviewed against the traces. The research question is whether electric and CNG buses have different in-service reliability on comparable routes and whether heat changes daily driving distance or depot dwell.
+Delhi's DTC buses publish their position every few seconds. This project asks how far that public GPS alone can go in telling an in-service breakdown apart from a traffic jam, a terminal layover or a tracker that went quiet, and whether it can ever support the question behind it: do electric and CNG buses differ in reliability on comparable routes, and does heat change how far they drive? It reconstructs service from eight October 2026 days of the Transport Stack GPS archive, matches every fix to static GTFS routes, audits a probability sample of random bus-time windows, tests a frozen follow-up model against simple rules, and joins public police breakdown reports back to the traces.
 
-The novelty estimate is **about 7.5/10**, as proposed in the spec. Delhi transit GPS is already used for trip planning and traffic modelling, and ICCT has measured Indore e-bus performance from operator telematics. This project tests how much reliability can be measured fleet-wide in Delhi using public GPS. [Delhi Transport Stack research datasets](https://delhi.transportstack.in/hackathon/) · [ICCT Indore study](https://theicct.org/publication/evidence-from-real-world-operation-of-electric-buses-and-waste-collection-trucks-in-indore-india-oct26/)
+Built with Python 3.12, pandas, Parquet, scikit-learn and LightGBM for the pipeline and models, FastAPI for the local API, and React 19 with Astryx for the analysis page.
 
-## Run locally
+> **What it's for:** measuring, honestly and with denominators, which parts of bus reliability public GPS can observe today (stops, disappearances, early turnbacks) and which it cannot yet (why a bus stopped), so the next data request to the operator is a specific one.
 
-Use Python 3.12. These PowerShell commands run the complete workflow offline with synthetic data.
+Live demo: not hosted yet. Run it locally with `ebus web-export` and `npm --prefix web run dev` (see Quick Start).
+
+![The analysis page: a DTC destination board asking "Did this bus break down?", the verdict in plain words, and 1,082,143 GPS fixes from 393 buses on 28 October replayed hour by hour over Delhi](docs/screenshots/hero.png)
+
+---
+
+## Disclaimer
+
+This is an independent analysis of public data. It is not affiliated with DTC, DIMTS, Delhi Transport Stack or Delhi Traffic Police, and **no figure here is a verified breakdown rate**. A "hold" or "candidate" is a pattern in GPS, not a confirmed mechanical failure: none of the public incident reports used here carries an operator-verified cause. The sample is a deterministic 1-in-16 vehicle cohort of the public archive, not the whole fleet.
+
+---
+
+## Findings
+
+Eight service days (15 to 20, 28 and 30 October 2026), 3,336 vehicle-days, 2,985 of them eligible, 405,839 matched service km on 779 routes.
+
+- **GPS sees disruptions well.** The detector raised 8,387 candidate events: 4,561 live candidates, 1,594 tracked holds sent for review and 2,232 censored by a feed gap. Most are not breakdowns. Of 400 hand-reviewed 15 October candidates, 269 were continued service, 47 a GPS gap followed by recovery, 2 terminal layovers and 82 uncertain. 303 of the 400 were instant route-code changes, and 206 of those buses simply kept moving.
+- **Zero verified mechanical positives.** None of the 400 reviewed candidates, and none of the 8 public Delhi Traffic Police breakdown reports matched to traces, has a verified cause. Any classifier trained here learns "needed follow-up", not "broke down".
+- **A random-window audit gives the denominator.** From 105,585 eligible bus-time windows on six days, 1,200 were sampled before outcomes were looked at, and 1,027 had service at the anchor. Weighted by the sampling frame, 84.7% showed movement within 15 minutes, 10.9% a tracked hold, 4.2% were ambiguous and 0.1% had no fixes. 80 of 111 holds sat near a route terminus; 21 were away from both stops and termini.
+- **A small model beats the five-minute dwell rule, with a wide interval.** On 474 frozen 20, 28 and 30 October windows (61 needing follow-up, prevalence 12.9%), a logistic model trained on random windows reached average precision 0.588 (precision 54%, recall 79%) against 0.476 for the frozen pilot LightGBM model and 0.250 for the dwell rule. The bootstrap interval on the gain over the pilot model is -0.015 to 0.259, so the improvement is plausible, not proven.
+- **One public report lines up cleanly.** Bus DL1PD5595 was reported broken down on route 764 at 09:56 IST on 30 October. Its trace shows a hold of about 20 minutes, 14 m from the IIT Gate GTFS stop, and the tracked-hold signal fired at 09:59:54. The older rules raised no candidate for it.
+- **The feed itself drops out, fleet-wide.** On 15 October the number of reporting buses fell from 265 to 1 at 19:54:30 IST for 3.5 minutes, and from 176 to 2 at 21:47:30 for 3 minutes. Any event touching those windows is censored rather than counted.
+- **Two research questions stay blocked by data, not code.** Fuel type is known with high confidence for 0% of eligible vehicle-days against a 40% gate, so electric versus CNG cannot be compared. October's hottest day reached 30.9 °C, so no day met the 40 °C heat-spell threshold; median daily distance ranged from 154.5 km (30 October) to 182.3 km (18 October).
+- **Public benchmarks with real outcomes show the method works where labels exist.** The same evaluation code on datasets with independently recorded failures gives average precision 0.643 on engineer-confirmed EV battery faults (14 of 87), 0.920 on Scania air pressure system failures (375 of 16,000) and 0.048 on Scania Component X repairs (142 of 5,045). A Toronto GPS-plus-fault overlap was attempted but 0 of 7,829 fault records fall inside the GPS window yet.
+
+---
+
+## Features
+
+### Service reconstruction
+Fixes are deduplicated by vehicle and source timestamp, matched to the trip's GTFS shape (or the route's most plausible pattern by proximity and forward progress), and turned into vehicle-days, duties and per-route-hour exposure with bounded time gaps. Service days start at 03:00 IST.
+
+### Disruption detection and censoring
+Stationary holds, disappearances and early turnbacks become candidate events with their evidence. Feed-wide drops, unknown routes, short matches and end-of-window events are marked as censored, so they never inflate a rate.
+
+### Random-window audit
+A probability sample of route-tagged, fresh bus-time windows is drawn before outcomes are checked, stratified by date and time band, with service at the anchor verified from the preceding trace only.
+
+### Follow-up model and frozen evaluation
+A logistic model on standardised trace features (share of recent fixes stationary, dwell at the anchor, distance to the route terminus and others) is compared with the frozen pilot LightGBM model and the dwell rule, at thresholds fixed before evaluation, with bootstrap intervals.
+
+### Incident linkage
+Public breakdown reports are matched to the reported bus's full archived trace and the detector is replayed on it, including vehicles outside the sample. Community GTFS-RT archives can corroborate later reports.
+
+### Analysis page
+A single dark page in the look of a DTC night controller's screen: an LED destination board, a day of fixes replayed as sodium light over Delhi (play, pause and scrub by hour), the feed dropouts, the review and audit breakdowns, an interactive precision-recall chart with a threshold slider and model toggle, route 764's breakdown traced against its GTFS stops, the heat check and the gates still open.
+
+---
+
+## Data Source
+
+- **[Delhi Transport Stack](https://delhi.transportstack.in/hackathon/)**: the October 2026 DTC GPS archive, one SQLite database per day, read by HTTP range. Live collection needs an API key from [Transport Stack](https://delhi.transportstack.in/howtojoin).
+- **[Delhi static GTFS on Mobility Database](https://mobilitydatabase.org/feeds/gtfs/mdb-3666)**: routes, shapes and stops for map matching.
+- **[Open-Meteo Historical Weather API](https://open-meteo.com/en/docs/historical-weather-api)**: hourly ERA5-Land temperature for Delhi.
+- **[Delhi Traffic Police](https://x.com/dtptraffic)**: public breakdown alerts; the 8 incident reports, each linked to its source post in the page's ledger.
+- **[Community Delhi GTFS-RT archive](https://huggingface.co/datasets/Vishall211/Delhi_Bus_GTFS-RT_Position)**: GPS corroboration for reports outside the October archive.
+- Public benchmarks with recorded outcomes are documented in [PUBLIC_FAILURE_BENCHMARK.md](PUBLIC_FAILURE_BENCHMARK.md), and the audit of candidate GPS and breakdown sources in [PUBLIC_GPS_BREAKDOWN_SOURCES.md](PUBLIC_GPS_BREAKDOWN_SOURCES.md).
+
+Cleaning and joins: duplicate fixes collapse to one per vehicle and source timestamp; implausible jumps and stale fixes are dropped; positions join GTFS by trip and route; weather joins by hour; incidents join by registration and time window. Raw bus IDs stay in the internal release, and the shareable package pseudonymises vehicle and event IDs and drops incident coordinates.
+
+---
+
+## Tech Stack
+
+- **Pipeline:** Python 3.12, pandas, PyArrow (Zstandard Parquet), SQLite, httpx
+- **Models:** scikit-learn (logistic regression, metrics, bootstrap), LightGBM
+- **API:** FastAPI on localhost
+- **Page:** React 19.3, Vite, Astryx with a custom dark theme, hand-drawn SVG and canvas charts, Doto and Golos Text fonts
+- **Quality:** pytest, ruff
+
+---
+
+## Prerequisites
+
+- Python 3.12
+- Node.js 20 or newer (for the page)
+- For real data: several GB of free disk per extracted archive day, and a Transport Stack API key only if you collect live positions
+
+---
+
+## Quick Start
+
+Offline demo on synthetic data:
 
 ```powershell
 py -3.12 -m venv .venv
@@ -15,103 +97,113 @@ py -3.12 -m venv .venv
 .\.venv\Scripts\ebus.exe --data data/demo --output data/demo/results serve
 ```
 
-The demo trains on fixture labels and produces findings in `data/demo/analysis` and a data package in `data/demo/dataset`. Its manifest marks the inputs as synthetic. See the API contract at [localhost:8000/openapi.json](http://127.0.0.1:8000/openapi.json).
-
-## Collect
-
-1. Request permission and an API key for vehicle positions through Delhi Transport Stack. The legacy OTD pages currently redirect to Transport Stack. The collector supports the legacy OTD query-key configuration and the Transport Stack gateway's `x-api-key` configuration. Copy `.env.example` to `.env` and fill the relevant settings from the provider. [Transport Stack access](https://delhi.transportstack.in/howtojoin) · [OTD terms](https://otd.delhi.gov.in/static/assets/terms-and-conditions.pdf) · [ONDC gateway configuration](https://github.com/ONDC-Official/gtfs-poc#connecting-the-live-feed)
-2. Download and retain the matching static GTFS version. The public Transport Stack archive includes routes from DTC and DIMTS. Current realtime operator coverage is a measurement to make from actual snapshots. [Static GTFS listing and download](https://mobilitydatabase.org/feeds/gtfs/mdb-3666) · [Realtime feed listing](https://mobilitydatabase.org/feeds/gtfs_rt/mdb-3669) · [Chartr coverage description](https://www.chartr.in/products/transport-stack/)
-3. Run these commands from the project directory with the environment activated.
-
-```powershell
-ebus collect --feed chartr --once
-ebus collect --feed chartr
-ebus coverage --feeds otd chartr --day 2026-12-21 --gtfs data/inputs/delhi-static.zip
-```
-
-The collector runs every 30 seconds on an always-on machine. Compose can run the API and the collector as services with `docker compose --profile live up --build -d`. Set `EBUS_FEED=otd` to choose the OTD collector. To measure both feeds over the same interval, run a collector per feed. The published API port binds to localhost.
-
-Successful and failed poll receipts are retained in SQLite. Complete local service days roll over at 03:00 IST and export to Zstandard Parquet. Use `ebus export-day --feed chartr YYYY-MM-DD` to snapshot an open day or repeat an export. Retries back off on invalid responses or upstream failures, and the runtime honors `Retry-After`. A receipt links to the original content-addressed payload by SHA-256. Use `--hash-only` if payload retention is outside the provider grant. GPS samples repeated with the same vehicle ID and source timestamp contribute one position.
-
-Measure storage during the pilot before setting a retention period. Raw snapshots, the SQLite spool and retained Parquet generations each use disk space. Back up the raw snapshots and verified Parquet partitions to storage covered by the source grant. Stop the matching collector before removing a spool so that SQLite can close its WAL. The referenced Open Gov Data Layer exists here as a spec. The local adapter exposes equivalent fetch provenance through the `polls` table and links position rows using `poll_ts`. The current snapshot pointer makes the positions and receipt files readable as a pair.
-
-## Historical backfill
-
-Transport Stack released October 2026 DTC GPS as one SQLite database per calendar day. The optional archive extra supports extracting one day by HTTP range instead of downloading the entire archive. One extracted day can still require several GB of disk. The archive contains observation timestamps. Availability is estimated from observed 30-second bins, since original poll receipts were unavailable. [Archive release notes](https://pub-091bd9e794bb4877b10b29e6df80f065.r2.dev/2026-10/README.md)
+Historical backfill for one day:
 
 ```powershell
 ebus fetch-stack-day 2026-10-15
-ebus import-stack data/inputs/bus_movements_2026_10_15.db
+ebus import-stack data/inputs/bus_movements_2026_10_15.db --sample-every 16
 ebus weather 2026-10-14 2026-10-16 --destination data/inputs/october-weather.csv
-ebus process --feed stack_archive --gtfs data/inputs/delhi-static.zip --gtfs-source https://mobilitydatabase.org/feeds/gtfs/mdb-3666 --weather data/inputs/october-weather.csv
+ebus process --feed stack_archive_sample --gtfs data/inputs/delhi-static.zip --gtfs-source https://mobilitydatabase.org/feeds/gtfs/mdb-3666 --weather data/inputs/october-weather.csv
 ```
 
-For a lighter pilot use `import-stack --sample-every 16` and `process --feed stack_archive_sample`. The sample keeps all observations for the selected vehicle IDs. Import the next calendar day to complete the 00:00–03:00 section of the final service day. Open-Meteo uses an hourly ERA5-Land grid cell in Delhi by default. Request an extra calendar day to cover the final service day. [Open-Meteo Historical Weather API](https://open-meteo.com/en/docs/historical-weather-api)
+Import the next calendar day too, to complete the 00:00 to 03:00 part of the final service day.
 
-## Review and estimation
-
-The completed real-data review, the follow-up model and the independent October 16 evaluation are documented in [ML_PILOT.md](ML_PILOT.md). The [October backfill report](OCTOBER_BACKFILL.md) covers the random-window evaluation and incident linkage. The pilot's recommendations are in [SPEC_REVIEW.md](SPEC_REVIEW.md) and the updated requirements are in [SPEC.md](SPEC.md).
-
-For an independent audit, run `ebus --output artifacts/october-backfill audit-windows --days 2026-10-17 2026-10-18 2026-10-19 2026-10-20 2026-10-28 2026-10-30 --per-day 200 --gtfs data/inputs/delhi-static.zip --destination artifacts/october-backfill/audit`. The sampler draws route-tagged, fresh fixes before checking outcomes. It records the full sampling frame by date and time band and verifies service at the anchor using only the preceding trace. Limited or inconclusive follow-up stays visible in the outputs. The overlap with the detector describes observed holds and tracking gaps, rather than recall of mechanical failures.
-
-To join incident evidence, run `ebus --output artifacts/october-backfill link-incidents data/inputs/breakdown_incidents.csv --archive data/inputs --gtfs data/inputs/delhi-static.zip --destination artifacts/october-incidents`. This queries the full archived file for an identified bus and can replay the detector even when that vehicle is outside the probability sample. `verified-labels` assembles confirmed mechanical positives and supplied independently supported controls. Keep the incident CSV and raw GPS in local storage. The CSV format and records used for verification are documented in [DTC_INCIDENT_RECORDS_REQUEST.md](DTC_INCIDENT_RECORDS_REQUEST.md).
-
-Pass `--community-archive data/inputs/community-gps` to check GPS corroboration on days covered by dated community Parquet files. This fallback uses the archive's original sampling cadence. Detector replay requires the full SQLite archive and matching peer coverage. [Community GPS archive](https://huggingface.co/datasets/Vishall211/Delhi_Bus_GTFS-RT_Position)
-
-1. Run `process` on the desired feed first. It uses the same flags as the historical example and accepts `--stationary-minutes` to change the five-minute default. For live data, export the day first if the collector is still on that service day.
-2. Run `ebus label-batch --size 400`. Review `artifacts/review/labels.csv` alongside its `traces.csv`. The review queue rotates across candidate mechanisms, including terminal and GPS-gap controls. Use `--existing-labels` for additional batches.
-3. Fill the label column, save a reviewed CSV, then run `ebus train path/to/labels.csv`. The training command stores a LightGBM booster, threshold, vehicle-disjoint held-out precision and recall, confusion counts, and average precision. It uses a fixed threshold specified before evaluation. Scores on a mechanism-stratified review set describe that review set. Fleet-wide recall requires an audit of randomly selected vehicle time windows beyond the candidate queue.
-4. Repeat `process` with `--model artifacts/model --labels path/to/labels.csv`, then run `ebus analyze`. `artifacts/analysis/FINDINGS.md` and `findings.json` give the measured denominators, data gates, held-out metrics and model estimates when estimable. `ebus release` builds the local data package. Review attribution and redistribution terms before publishing.
-
-### Labels
-
-| Label | Trace evidence |
-| --- | --- |
-| `failure` | Sustained abnormal halt, incomplete run and loss of service consistent with an in-service incident. |
-| `withdrawal` | Evidence of an early depot return or exit from service with insufficient evidence of a failure. |
-| `layover` | Terminal, turnback, stop or depot dwell consistent with a normal break. |
-| `traffic` | Slow or stopped travel followed by service continuation, especially with surrounding traffic evidence. |
-| `gps_dropout` | Positions resume on the same run or a feed outage explains missing points. |
-| `normal_service` | Trace provides positive evidence of normal continued operation. |
-| `uncertain` | The available trace cannot distinguish causes. Excluded from supervised training. |
-
-Record the reason and any surrounding context in `notes`. A failure label is an inference from GPS. Repair records provide a different evidence source. The external breakdown CSV accepts inclusive date ranges, operators, optional depot IDs, totals and source URLs. It produces coarse comparisons with the observed window and never supplies training labels. [Delhi Assembly breakdown totals](https://delhiassembly.delhi.gov.in/sites/default/files/2026-04/pollutionn.pdf#page=53) · [DTC RTI reporting](https://thepatriot.in/reports/delhi-bus-breakdown-1-lakh-in-9-months-the-state-public-buses-arvind-kejriwal-atishi-62092/amp)
-
-### Inputs and eligibility
-
-- **Fleet registry.** Add feed-scoped `vehicle_id` or normalized `registration` rows to `inputs/fleet_registry.csv` with a source, confidence, applicable dates and optional depot and in-service date. Conflicting direct labels yield unknown fuel. The seed DEVI route evidence applies only to vehicle-days observed exclusively on sourced routes and is kept below the 0.8 comparison threshold. There is no default CNG assignment. [DTC DEVI routes circular](https://dtc.delhi.gov.in/sites/default/files/DTC/circulars-orders/devi_buses_circular.pdf#page=1)
-- **Depots.** The starter file has three sourced locations and approximate radii. Geofence detection requires at least seven minutes of continuous evidence. Populate more geofences with sources as coverage improves. Record permanent assignment in the fleet registry when independently verified. [DTC depot locator](https://dtc.delhi.gov.in/depot-locator)
-- **Geometry.** Match a known trip's GTFS shape first. For route-only positions, choose from the route's plausible patterns using proximity and forward progress. When a shape is missing, a stop-to-stop polyline provides approximate geometry. Unknown routes, feed-wide drops, short matches and end-of-window events surface in coverage and censoring.
-- **Exposure.** Service hours and kilometres come from successive on-route observations with bounded time gaps and plausible movement. Daily kilometres sum valid GPS distances across the day, including observed travel outside service. Gaps stay unfilled. The personal baseline is the median of at least five prior eligible days of the same weekday/weekend category, within 56 days.
-- **Fuel gate.** A comparison needs high-confidence electric or CNG evidence for at least 40% of eligible vehicle-days and at least 10 observed vehicles of each fuel type. Pending that gate, the findings report directs interpretation to operator and depot data.
-- **Comparisons.** The Poisson model uses observed route-hour kilometres as exposure and compares fuels within shared operator, route and time bands, with vehicle-clustered intervals. Route effects absorb fixed gradient differences. Add `--route-context` with `route_id,hour_local,congestion_index,source` to enable the age/depot/congestion complete-case model when that data and overlap exist. The report records missing controls. The heat analysis uses a three-day spell at or above 40 °C by default and compares changes within vehicle, route and depot. Midday depot visits indicate a possible service gap. Causal attribution to charging requires charging or dispatch records.
-
-## Output tables and API
-
-The current release points to an immutable set of Zstandard Parquet files and a provenance manifest. Times are Unix seconds in UTC. `service_day` starts at 03:00 IST. Counts and rates are null until a classifier is available or when a row lacks sufficient coverage.
-
-| Table | Contents |
-| --- | --- |
-| `vehicle_days` | One row per feed, service day and bus with distance, hours, baseline, fuel evidence, depot visits and failure metrics. |
-| `events` | Detected disruptions and review controls with evidence, visibility, classification and optional review labels. |
-| `duties` | Periods of observed service bounded by depot observations or available GPS. |
-| `exposure` | Per-bus, per-route, per-hour service kilometres, hours, temperature and count-model outcome. |
-| `event_traces` | Review windows with raw bus IDs and positions in the internal release. |
-| `fetch_manifest` | Poll receipts and payload provenance, or observation time bins for the historical SQLite release. |
-
-The shareable package pseudonymizes vehicle and event IDs and drops incident coordinates by default. Omit `EBUS_EXPORT_KEY` for release-specific IDs. Set a persistent secret to preserve joins across packages. Each package retains source terms and attribution. The API can read internal traces on localhost.
-
-| Endpoint | Use |
-| --- | --- |
-| `GET /health`, `GET /dataset` | Service status and dataset metadata |
-| `GET /coverage?day=YYYY-MM-DD` | Feed receipts, operators and identifier overlap |
-| `GET /fleet/latest?feed=chartr` | Fresh fleet positions for a live map |
-| `GET /vehicle-days`, `GET /events` | Filtered and paginated observations and candidate data |
-| `GET /events/{event_id}/trace` | Review trace for an individual candidate |
-| `GET /trends/depot`, `GET /trends/route` | Daily service and estimated reliability aggregates |
-| `GET /heat/range` | Temperature-bin summaries for distance and observed midday depot dwell |
+Random-window audit and incident linkage:
 
 ```powershell
-python -m pytest
-python -m ruff check src tests
+ebus --output artifacts/october-backfill audit-windows --days 2026-10-17 2026-10-18 2026-10-19 2026-10-20 2026-10-28 2026-10-30 --per-day 200 --gtfs data/inputs/delhi-static.zip --destination artifacts/october-backfill/audit
+ebus --output artifacts/october-backfill link-incidents data/inputs/breakdown_incidents.csv --archive data/inputs --gtfs data/inputs/delhi-static.zip --destination artifacts/october-incidents
 ```
+
+Review, train and analyse: `ebus label-batch --size 400`, fill the label column, then `ebus train path/to/labels.csv`, rerun `process` with `--model artifacts/model --labels path/to/labels.csv`, and run `ebus analyze` and `ebus release`. The label definitions and review protocol are in [ML_PILOT.md](ML_PILOT.md).
+
+The analysis page:
+
+```powershell
+ebus --output artifacts/october-backfill web-export --destination web/public/data --hero-day 2026-10-28
+npm --prefix web install
+npm --prefix web run dev
+```
+
+Live collection (needs a key in `.env`, copied from `.env.example`): `ebus collect --feed chartr` polls every 30 seconds, or `docker compose --profile live up --build -d` runs the API and collector together.
+
+---
+
+## Project Structure
+
+```
+src/ebus/
+  collector.py, storage.py     live polling, SQLite receipts, daily Parquet rollover
+  historical.py                Transport Stack archive import by HTTP range
+  gtfs.py, reconstruct.py      GTFS matching, vehicle-days, duties, exposure
+  events.py, coverage.py       disruption candidates, censoring, feed coverage
+  audit.py                     random-window probability audit
+  review.py, classifier.py     review batches and the pilot LightGBM model
+  followup.py                  random-window follow-up model and frozen evaluations
+  incidents.py                 public incident linkage and detector replay
+  analysis.py, release.py      findings, gates and the shareable data package
+  ev_battery.py, scania*.py, ttc*.py   public benchmarks with recorded outcomes
+  webexport.py                 builds web/public/data/analysis.json for the page
+  api.py, cli.py               FastAPI service and the ebus command
+tests/                         pytest suite
+inputs/                        sourced fleet registry and depot seeds
+web/                           the React analysis page
+docs/screenshots/              README screenshots
+```
+
+---
+
+## Architecture
+
+1. **Ingest.** Live polls (OTD or the Transport Stack gateway) are stored as content-addressed receipts in SQLite and roll over to Zstandard Parquet at 03:00 IST. Historical days come from the archive by HTTP range, with availability estimated from observed 30-second bins.
+2. **Process.** Positions are reconstructed into service, exposure and candidate events, then written as an immutable release with a provenance manifest.
+3. **Evaluate.** The audit, the follow-up model and the incident linkage read a release and write their own artifacts under `artifacts/`.
+4. **Publish.** `ebus web-export` condenses a release and its artifacts into one JSON bundle (about 1.25 MB: an hourly density grid for the hero day, telemetry, review and audit counts, precision-recall curves, the incident trace and its GTFS context). The page is a static Vite build that fetches only that file, so it can be hosted anywhere static files are served. The FastAPI service stays on localhost for internal traces.
+
+---
+
+## Testing or Validation
+
+```powershell
+.\.venv\Scripts\python.exe -m pytest
+.\.venv\Scripts\python.exe -m ruff check src tests
+npm --prefix web run build
+```
+
+Model thresholds were fixed before each frozen evaluation, and test sets are vehicle-disjoint or date-disjoint from training. The audit sample is drawn before outcomes are checked. The page was checked at 1280 by 800 and 375 wide, with reduced motion, and against the hallmark, Web Interface Guidelines and unslop reviews.
+
+---
+
+## Honest Limitations
+
+- No verified mechanical failures: every model here predicts "needed follow-up", and its precision is not a breakdown detection rate.
+- The 1-in-16 cohort keeps all fixes for the selected buses but is still a sample; route-level estimates are thin.
+- Fuel type is unknown for almost every bus, so the electric versus CNG comparison has not run.
+- October had no 40 °C day, so the heat question needs a summer collection.
+- The bootstrap interval on the model gain includes zero.
+- Police reports are public posts, not operator records, and only 8 matched the archive.
+- Archive availability is inferred from observed bins, since original poll receipts were not released.
+
+---
+
+## Suggested Future Features
+
+- Operator incident and repair records, requested through the template in [DTC_INCIDENT_RECORDS_REQUEST.md](DTC_INCIDENT_RECORDS_REQUEST.md), to create verified positives.
+- A sourced fleet registry with fuel type per registration, to open the fuel gate.
+- A May to June collection to test the heat-spell hypothesis.
+- Route-level congestion context, to separate traffic holds from mechanical ones.
+- Hosting the static page with the October bundle.
+
+---
+
+## Author
+
+**Sagnik**
+
+GitHub: [@HalcyonVector](https://github.com/HalcyonVector)
+
+---
+
+## License
+
+MIT. See [LICENSE](LICENSE).
