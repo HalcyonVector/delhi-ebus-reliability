@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-theme="dark">
+<html lang="en" data-theme="dark" data-astryx-theme="sodium" data-astryx-scheme="dark">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -7,15 +7,11 @@
     <meta name="theme-color" content="#1a1613" />
     <meta name="description" content="How reliable are Delhi's buses in service? An analysis of eight October 2026 days of public DTC GPS: fleet observability, a random-window audit and a frozen follow-up model." />
     <title>Delhi E-Bus Reliability: what public bus GPS can prove</title>
+    <link rel="preload" href="%BASE_URL%data/analysis.json" as="fetch" crossorigin fetchpriority="low" />
   </head>
   <body>
     <div id="root"></div>
-    <noscript>
-      <main style="padding: 2rem; max-width: 40rem">
-        <h1>Delhi's buses, seen only by GPS</h1>
-        <p>Eight October 2026 days of public DTC GPS: 2,985 eligible bus-days and 405,839 matched service kilometres. A random-window audit of 1,200 windows and a follow-up model tested on later days. No breakdown is yet verified by an operator record. The interactive analysis needs JavaScript.</p>
-      </main>
-    </noscript>
+    <noscript><p>The map of Delhi, the model threshold and the bus trace need JavaScript.</p></noscript>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

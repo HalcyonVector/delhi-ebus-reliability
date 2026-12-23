@@ -4,16 +4,11 @@ import '@fontsource-variable/doto/index.css';
 import '@fontsource-variable/golos-text/index.css';
 import './styles.css';
 
-import {StrictMode} from 'react';
-import {createRoot} from 'react-dom/client';
-import {Theme} from '@astryxdesign/core/theme';
-import {themes, themeModes} from './astryx-themes';
-import App from './App';
+import {createRoot, hydrateRoot} from 'react-dom/client';
+import {Page} from './Page';
 
-createRoot(document.getElementById('root')!).render(
-  <StrictMode>
-    <Theme theme={themes.sodium} mode={themeModes.sodium ?? 'dark'}>
-      <App />
-    </Theme>
-  </StrictMode>,
-);
+const root = document.getElementById('root')!;
+const page = <Page data={JSON.parse(document.getElementById('analysis')!.textContent!)} />;
+// The published page already holds its text. The development server sends an empty one.
+if (root.hasChildNodes()) hydrateRoot(root, page);
+else createRoot(root).render(page);

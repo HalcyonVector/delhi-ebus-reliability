@@ -1,13 +1,11 @@
 export type Analysis = any;
 
-let request: Promise<Analysis> | null = null;
-
-export function loadAnalysis(): Promise<Analysis> {
-  request ??= fetch(`${import.meta.env.BASE_URL}data/analysis.json`).then((response) => {
-    if (!response.ok) throw new Error(`analysis.json returned ${response.status}`);
-    return response.json();
-  });
-  return request;
+/** The hero map's cells for each hour, as runs of x, y and fixes. The rest of the analysis is already in the page. */
+export async function loadCells(): Promise<number[][]> {
+  const response = await fetch(`${import.meta.env.BASE_URL}data/analysis.json`);
+  if (!response.ok) throw new Error(`analysis.json returned ${response.status}`);
+  const analysis: Analysis = await response.json();
+  return analysis.hero.hours.map((hour: any) => hour.cells);
 }
 
 export const fmt = new Intl.NumberFormat('en-US');

@@ -158,7 +158,7 @@ docs/screenshots/              README screenshots
 1. **Ingest.** Live polls (OTD or the Transport Stack gateway) are stored as content-addressed receipts in SQLite and roll over to Zstandard Parquet at 03:00 IST. Historical days come from the archive by HTTP range, with availability estimated from observed 30-second bins.
 2. **Process.** Positions are reconstructed into service, exposure and candidate events, then written as an immutable release with a provenance manifest.
 3. **Evaluate.** The audit, the follow-up model and the incident linkage read a release and write their own artifacts under `artifacts/`.
-4. **Publish.** `ebus web-export` condenses a release and its artifacts into one JSON bundle (about 1.25 MB: an hourly density grid for the hero day, telemetry, review and audit counts, precision-recall curves, the incident trace and its GTFS context). The page is a static Vite build that fetches only that file; a GitHub Actions workflow builds it and deploys it to GitHub Pages on every push to main that touches web/. The FastAPI service stays on localhost for internal traces.
+4. **Publish.** `ebus web-export` condenses a release and its artifacts into one JSON bundle (about 1.25 MB: an hourly density grid for the hero day, telemetry, review and audit counts, precision-recall curves, the incident trace and its GTFS context). The page is a static Vite build. The build renders the text and charts into the HTML with every figure except the hero map's hourly grid, so they show before any script loads; the browser then fetches the bundle to draw the map. A GitHub Actions workflow builds it and deploys it to GitHub Pages on every push to main that touches web/. The FastAPI service stays on localhost for internal traces.
 
 ---
 

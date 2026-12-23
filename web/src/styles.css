@@ -184,15 +184,7 @@ svg text { font-family: var(--font-body); }
 .footer-bar { padding-top: var(--space-lg); border-top: var(--rule-hair) solid var(--color-rule); }
 @media (max-width: 52rem) { .footer-grid { grid-template-columns: minmax(0, 1fr); row-gap: var(--space-xl); } }
 
-.loading { padding-block: var(--space-lg); min-height: 70dvh; }
-
 /* View transitions: the model readout cross-fades when the model changes. */
-::view-transition-old(.fade-out) { animation: vt-fade-out var(--dur-short) var(--ease-in) both; }
-::view-transition-new(.fade-in) { animation: vt-fade-in var(--dur-long) var(--ease-out) both; }
-@keyframes vt-fade-out { to { opacity: 0; } }
-@keyframes vt-fade-in { from { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) {
   ::view-transition-old(*), ::view-transition-new(*), ::view-transition-group(*) { animation-duration: 0s !important; animation-delay: 0s !important; }
 }
-
-.sections-pending { min-height: 100dvh; }

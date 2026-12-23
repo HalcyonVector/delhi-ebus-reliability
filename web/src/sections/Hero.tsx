@@ -4,7 +4,7 @@ import {Heading} from '@astryxdesign/core/Heading';
 import {Slider} from '@astryxdesign/core/Slider';
 import {Stack} from '@astryxdesign/core/Stack';
 import {Text} from '@astryxdesign/core/Text';
-import {cssRgb, fmt} from '../data';
+import {cssRgb, fmt, loadCells} from '../data';
 
 // The service day runs 03:00 to 03:00 IST; index 0 is 03:00.
 const ORDER = Array.from({length: 24}, (_, i) => (i + 3) % 24);
@@ -18,12 +18,14 @@ const PLACES = [
   {name: 'Dwarka', lat: 28.5921, lon: 77.046},
 ];
 
-function useGrids(hero: any) {
+/** The density of each hour and of the day, or null until the cells arrive. */
+function useGrids(hero: any, cellsByHour: number[][] | null) {
   return useMemo(() => {
+    if (!cellsByHour) return null;
     const size = hero.width * hero.height;
     const hours = ORDER.map((h) => {
       const grid = new Float32Array(size);
-      const cells = hero.hours[h].cells as number[];
+      const cells = cellsByHour[h];
       for (let i = 0; i < cells.length; i += 3) grid[cells[i + 1] * hero.width + cells[i]] = cells[i + 2];
       return grid;
     });
@@ -35,7 +37,7 @@ function useGrids(hero: any) {
     sample.sort((a, b) => a - b);
     const peak = sample[Math.floor(sample.length * 0.97)] || 1;
     return {hours, day, peak};
-  }, [hero]);
+  }, [hero, cellsByHour]);
 }
 
 /** Route labels: one chip per route number, UP and DOWN merged. */
@@ -50,14 +52,21 @@ function routeChips(routes: any[]) {
 
 export function Hero({data}: {data: any}) {
   const hero = data.hero;
-  const {hours, day, peak} = useGrids(hero);
+  const [cells, setCells] = useState<number[][] | null>(null);
+  const [hasFailed, setHasFailed] = useState(false);
+  const grids = useGrids(hero, cells);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [position, setPosition] = useState<number>(FULL_DAY);
   const [isPlaying, setPlaying] = useState(false);
   const frame = useRef(0);
 
+  useEffect(() => {
+    loadCells().then(setCells, () => setHasFailed(true));
+  }, []);
+
   // Play the day once on first view, unless the reader asked for less motion.
   useEffect(() => {
+    if (!cells) return;
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -77,7 +86,7 @@ export function Hero({data}: {data: any}) {
       observer.disconnect();
       window.clearTimeout(timer);
     };
-  }, []);
+  }, [cells]);
 
   useEffect(() => {
     if (!isPlaying) return;
@@ -111,7 +120,8 @@ export function Hero({data}: {data: any}) {
 
   useEffect(() => {
     const canvas = canvasRef.current;
-    if (!canvas) return;
+    if (!canvas || !grids) return;
+    const {hours, day, peak} = grids;
     palette.current ??= {
       low: cssRgb('--color-accent-dim', canvas),
       mid: cssRgb('--color-accent', canvas),
@@ -165,7 +175,7 @@ export function Hero({data}: {data: any}) {
     context.filter = 'none';
     context.imageSmoothingEnabled = false;
     context.drawImage(source, 0, 0, canvas.width, canvas.height);
-  }, [position, hours, day, peak, hero]);
+  }, [position, grids, hero]);
 
   const current = position >= FULL_DAY ? null : ORDER[Math.round(position) % 24];
   const stats = current === null ? null : hero.hours[current];
@@ -234,7 +244,9 @@ export function Hero({data}: {data: any}) {
             <figcaption id="hero-caption" className="hero-readout">
               <span className="hero-clock">{current === null ? '24 h' : `${String(current).padStart(2, '0')}:00`}</span>
               <Text color="secondary" hasTabularNumbers>
-                {stats
+                {hasFailed
+                  ? 'The map did not load. Reload the page to try again.'
+                  : stats
                   ? `${stats.vehicles} buses reporting, ${fmt.format(stats.fixes)} fixes`
                   : `${fmt.format(hero.fixes)} fixes from ${hero.vehicles} buses, 28 October`}
               </Text>
