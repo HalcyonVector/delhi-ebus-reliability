@@ -1,5 +1,5 @@
-import {defineTheme} from '@astryxdesign/core/theme';
-import {neutralTheme} from '@astryxdesign/theme-neutral';
+import { defineTheme } from '@astryxdesign/core/theme';
+import { neutralTheme } from '@astryxdesign/theme-neutral';
 
 // Delhi at night: asphalt ground, sodium-vapour street light, brake-light red.
 const asphalt = 'oklch(16% 0.012 60)';
@@ -17,10 +17,10 @@ export const sodiumTheme = defineTheme({
   name: 'sodium',
   extends: neutralTheme,
   typography: {
-    body: {family: 'Golos Text Variable', fallbacks: 'ui-sans-serif, system-ui, sans-serif'},
-    heading: {family: 'Doto Variable', fallbacks: 'ui-monospace, monospace'},
+    body: { family: 'Golos Text Variable', fallbacks: 'ui-sans-serif, system-ui, sans-serif' },
+    heading: { family: 'Doto Variable', fallbacks: 'ui-monospace, monospace' },
   },
-  radius: {base: 2, multiplier: 1},
+  radius: { base: 2, multiplier: 1 },
   tokens: {
     '--color-background-body': both(asphalt),
     '--color-background-surface': both(asphalt),

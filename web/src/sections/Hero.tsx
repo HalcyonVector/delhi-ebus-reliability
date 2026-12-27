@@ -1,21 +1,21 @@
-import {useEffect, useMemo, useRef, useState} from 'react';
-import {Button} from '@astryxdesign/core/Button';
-import {Heading} from '@astryxdesign/core/Heading';
-import {Slider} from '@astryxdesign/core/Slider';
-import {Stack} from '@astryxdesign/core/Stack';
-import {Text} from '@astryxdesign/core/Text';
-import {cssRgb, fmt, loadCells} from '../data';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Button } from '@astryxdesign/core/Button';
+import { Heading } from '@astryxdesign/core/Heading';
+import { Slider } from '@astryxdesign/core/Slider';
+import { Stack } from '@astryxdesign/core/Stack';
+import { Text } from '@astryxdesign/core/Text';
+import { cssRgb, fmt, loadCells } from '../data';
 
 // The service day runs 03:00 to 03:00 IST; index 0 is 03:00.
-const ORDER = Array.from({length: 24}, (_, i) => (i + 3) % 24);
+const ORDER = Array.from({ length: 24 }, (_, i) => (i + 3) % 24);
 const FULL_DAY = 24;
 const HOUR_MS = 520;
 
 const PLACES = [
-  {name: 'Connaught Place', lat: 28.6315, lon: 77.2167},
-  {name: 'Kashmere Gate ISBT', lat: 28.6675, lon: 77.2282},
-  {name: 'Anand Vihar', lat: 28.6469, lon: 77.3159},
-  {name: 'Dwarka', lat: 28.5921, lon: 77.046},
+  { name: 'Connaught Place', lat: 28.6315, lon: 77.2167 },
+  { name: 'Kashmere Gate ISBT', lat: 28.6675, lon: 77.2282 },
+  { name: 'Anand Vihar', lat: 28.6469, lon: 77.3159 },
+  { name: 'Dwarka', lat: 28.5921, lon: 77.046 },
 ];
 
 /** The density of each hour and of the day, or null until the cells arrive. */
@@ -26,17 +26,19 @@ function useGrids(hero: any, cellsByHour: number[][] | null) {
     const hours = ORDER.map((h) => {
       const grid = new Float32Array(size);
       const cells = cellsByHour[h];
-      for (let i = 0; i < cells.length; i += 3) grid[cells[i + 1] * hero.width + cells[i]] = cells[i + 2];
+      for (let i = 0; i < cells.length; i += 3)
+        grid[cells[i + 1] * hero.width + cells[i]] = cells[i + 2];
       return grid;
     });
     const day = new Float32Array(size);
     for (const grid of hours) for (let i = 0; i < size; i++) day[i] += grid[i] / 6;
     // Scale to the 97th percentile so depots, where parked buses pile up fixes, do not flatten the routes.
     const sample: number[] = [];
-    for (const grid of hours) for (let i = 0; i < size; i += 7) if (grid[i] > 0) sample.push(grid[i]);
+    for (const grid of hours)
+      for (let i = 0; i < size; i += 7) if (grid[i] > 0) sample.push(grid[i]);
     sample.sort((a, b) => a - b);
     const peak = sample[Math.floor(sample.length * 0.97)] || 1;
-    return {hours, day, peak};
+    return { hours, day, peak };
   }, [hero, cellsByHour]);
 }
 
@@ -45,12 +47,12 @@ function routeChips(routes: any[]) {
   const seen = new Map<string, any>();
   for (const r of routes) {
     const base = r.name.replace(/\(?[+-]?\)?(UP|DOWN)$/i, '').replace(/STL$/, ' STL');
-    if (!seen.has(base)) seen.set(base, {...r, label: base === 'TMS' ? 'Mudrika' : base});
+    if (!seen.has(base)) seen.set(base, { ...r, label: base === 'TMS' ? 'Mudrika' : base });
   }
   return [...seen.values()].slice(0, 3);
 }
 
-export function Hero({data}: {data: any}) {
+export function Hero({ data }: { data: any }) {
   const hero = data.hero;
   const [cells, setCells] = useState<number[][] | null>(null);
   const [hasFailed, setHasFailed] = useState(false);
@@ -116,19 +118,19 @@ export function Hero({data}: {data: any}) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isPlaying]);
 
-  const palette = useRef<{low: number[]; mid: number[]; high: number[]} | null>(null);
+  const palette = useRef<{ low: number[]; mid: number[]; high: number[] } | null>(null);
 
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas || !grids) return;
-    const {hours, day, peak} = grids;
+    const { hours, day, peak } = grids;
     palette.current ??= {
       low: cssRgb('--color-accent-dim', canvas),
       mid: cssRgb('--color-accent', canvas),
       high: cssRgb('--color-headlamp', canvas),
     };
-    const {low, mid, high} = palette.current;
-    const {width, height} = hero;
+    const { low, mid, high } = palette.current;
+    const { width, height } = hero;
     let grid: Float32Array;
     if (position >= FULL_DAY) grid = day;
     else {
@@ -202,22 +204,29 @@ export function Hero({data}: {data: any}) {
         <Stack className="hero-grid" direction="horizontal" gap={0}>
           <Stack className="hero-copy" gap={5}>
             <Text type="large" as="p">
-              Delhi’s DTC buses report their position every few seconds. This project asks how far that public GPS alone can go in
-              telling a breakdown from a traffic jam, a layover or a dead tracker.
+              Delhi’s DTC buses report their position every few seconds. This project asks how far
+              that public GPS alone can go in telling a breakdown from a traffic jam, a layover or a
+              dead tracker.
             </Text>
             <dl className="verdict">
               <dt>GPS can see</dt>
               <dd>
-                When a bus stops, vanishes or turns back early, across {fmt.format(s.eligible_vehicle_days)} bus-days and{' '}
+                When a bus stops, vanishes or turns back early, across{' '}
+                {fmt.format(s.eligible_vehicle_days)} bus-days and{' '}
                 {fmt.format(Math.round(s.matched_service_km))} km.
               </dd>
               <dt>Not yet</dt>
               <dd>
-                Why it stopped. {ledger.mechanical_positives} of {ledger.reports} public incident reports carry a verified cause.
+                Why it stopped. {ledger.mechanical_positives} of {ledger.reports} public incident
+                reports carry a verified cause.
               </dd>
             </dl>
             <Stack direction="horizontal" gap={3} wrap="wrap" align="center">
-              <Button label="See the model test" variant="primary" onClick={() => document.getElementById('model')?.scrollIntoView()} />
+              <Button
+                label="See the model test"
+                variant="primary"
+                onClick={() => document.getElementById('model')?.scrollIntoView()}
+              />
               <a className="quiet-link" href="#incident">
                 Route 764’s breakdown, traced
               </a>
@@ -237,22 +246,34 @@ export function Hero({data}: {data: any}) {
               </span>
             ))}
             {routeChips(hero.routes ?? []).map((r) => (
-              <span key={r.route_id} className="route-chip" style={place(r.lat, r.lon)} title={r.description}>
+              <span
+                key={r.route_id}
+                className="route-chip"
+                style={place(r.lat, r.lon)}
+                title={r.description}
+              >
                 {r.label}
               </span>
             ))}
             <figcaption id="hero-caption" className="hero-readout">
-              <span className="hero-clock">{current === null ? '24 h' : `${String(current).padStart(2, '0')}:00`}</span>
+              <span className="hero-clock">
+                {current === null ? '24 h' : `${String(current).padStart(2, '0')}:00`}
+              </span>
               <Text color="secondary" hasTabularNumbers>
                 {hasFailed
                   ? 'The map did not load. Reload the page to try again.'
                   : stats
-                  ? `${stats.vehicles} buses reporting, ${fmt.format(stats.fixes)} fixes`
-                  : `${fmt.format(hero.fixes)} fixes from ${hero.vehicles} buses, 28 October`}
+                    ? `${stats.vehicles} buses reporting, ${fmt.format(stats.fixes)} fixes`
+                    : `${fmt.format(hero.fixes)} fixes from ${hero.vehicles} buses, 28 October`}
               </Text>
             </figcaption>
             <Stack className="hero-controls" direction="horizontal" gap={3} align="center">
-              <Button label={isPlaying ? 'Pause' : 'Play the day'} variant="secondary" size="sm" onClick={() => setPlaying((p) => !p)} />
+              <Button
+                label={isPlaying ? 'Pause' : 'Play the day'}
+                variant="secondary"
+                size="sm"
+                onClick={() => setPlaying((p) => !p)}
+              />
               <Slider
                 label="Hour of the service day"
                 isLabelHidden
@@ -261,7 +282,9 @@ export function Hero({data}: {data: any}) {
                 step={1}
                 value={Math.min(Math.round(position), FULL_DAY)}
                 valueDisplay="none"
-                formatValue={(v) => (v >= FULL_DAY ? 'Whole day' : `${String(ORDER[v]).padStart(2, '0')}:00 IST`)}
+                formatValue={(v) =>
+                  v >= FULL_DAY ? 'Whole day' : `${String(ORDER[v]).padStart(2, '0')}:00 IST`
+                }
                 onChange={(v: number) => {
                   setPlaying(false);
                   setPosition(v);

@@ -1,20 +1,21 @@
-import {startTransition, useMemo, useState, ViewTransition} from 'react';
-import {Button} from '@astryxdesign/core/Button';
-import {Heading} from '@astryxdesign/core/Heading';
-import {SegmentedControl, SegmentedControlItem} from '@astryxdesign/core/SegmentedControl';
-import {Slider} from '@astryxdesign/core/Slider';
-import {Stack} from '@astryxdesign/core/Stack';
-import {proportional, Table} from '@astryxdesign/core/Table';
-import {Text} from '@astryxdesign/core/Text';
-import {confusionAt, dec, pct} from '../data';
+import { startTransition, useMemo, useState, ViewTransition } from 'react';
+import { Button } from '@astryxdesign/core/Button';
+import { Heading } from '@astryxdesign/core/Heading';
+import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl';
+import { Slider } from '@astryxdesign/core/Slider';
+import { Stack } from '@astryxdesign/core/Stack';
+import { proportional, Table } from '@astryxdesign/core/Table';
+import { Text } from '@astryxdesign/core/Text';
+import { confusionAt, dec, pct } from '../data';
 
 const S = 440;
-const P = {l: 48, r: 16, t: 16, b: 40};
+const P = { l: 48, r: 16, t: 16, b: 40 };
 
-function PrChart({models, active, point, dwell, prevalence}: any) {
+function PrChart({ models, active, point, dwell, prevalence }: any) {
   const x = (r: number) => P.l + r * (S - P.l - P.r);
   const y = (p: number) => S - P.b - p * (S - P.t - P.b);
-  const line = (curve: number[][]) => curve.map(([r, p], i) => `${i ? 'L' : 'M'}${x(r).toFixed(1)},${y(p).toFixed(1)}`).join('');
+  const line = (curve: number[][]) =>
+    curve.map(([r, p], i) => `${i ? 'L' : 'M'}${x(r).toFixed(1)},${y(p).toFixed(1)}`).join('');
   return (
     <svg
       viewBox={`0 0 ${S} ${S}`}
@@ -44,9 +45,19 @@ function PrChart({models, active, point, dwell, prevalence}: any) {
         Chance, {pct(prevalence)}
       </text>
       {Object.entries(models).map(([key, m]: [string, any]) => (
-        <path key={key} className={key === active ? 'line-accent' : 'line-soft'} d={line(m.curve)} />
+        <path
+          key={key}
+          className={key === active ? 'line-accent' : 'line-soft'}
+          d={line(m.curve)}
+        />
       ))}
-      <rect className="fill-brake" x={x(dwell.recall) - 5} y={y(dwell.precision) - 5} width={10} height={10} />
+      <rect
+        className="fill-brake"
+        x={x(dwell.recall) - 5}
+        y={y(dwell.precision) - 5}
+        width={10}
+        height={10}
+      />
       <text className="annot" x={x(dwell.recall) + 10} y={y(dwell.precision) + 18}>
         Five-minute dwell rule
       </text>
@@ -55,16 +66,21 @@ function PrChart({models, active, point, dwell, prevalence}: any) {
   );
 }
 
-function Strip({windows, threshold}: {windows: [number, number, string][]; threshold: number}) {
+function Strip({ windows, threshold }: { windows: [number, number, string][]; threshold: number }) {
   const W = 1200;
   const H = 150;
   const x = (s: number) => 20 + Math.sqrt(s) * (W - 40);
   const rows = [
-    {target: 1, y: 40, label: 'Needed follow-up'},
-    {target: 0, y: 108, label: 'Moved on'},
+    { target: 1, y: 40, label: 'Needed follow-up' },
+    { target: 0, y: 108, label: 'Moved on' },
   ];
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} className="strip" role="img" aria-label="Each of 474 windows placed by model score, split by outcome, with the current threshold">
+    <svg
+      viewBox={`0 0 ${W} ${H}`}
+      className="strip"
+      role="img"
+      aria-label="Each of 474 windows placed by model score, split by outcome, with the current threshold"
+    >
       {rows.map((r) => (
         <text key={r.label} className="tick" x={20} y={r.y - 22}>
           {r.label}
@@ -80,7 +96,9 @@ function Strip({windows, threshold}: {windows: [number, number, string][]; thres
             cx={x(score)}
             cy={row.y + jitter * 28}
             r={target ? 4 : 3}
-            className={flagged ? (target ? 'dot-accent' : 'dot-fp') : target ? 'dot-miss' : 'dot-soft'}
+            className={
+              flagged ? (target ? 'dot-accent' : 'dot-fp') : target ? 'dot-miss' : 'dot-soft'
+            }
           />
         );
       })}
@@ -89,7 +107,7 @@ function Strip({windows, threshold}: {windows: [number, number, string][]; thres
   );
 }
 
-export function Model({data}: {data: any}) {
+export function Model({ data }: { data: any }) {
   const m = data.models;
   const [active, setActive] = useState<'random' | 'pilot'>('random');
   const model = m[active];
@@ -107,7 +125,7 @@ export function Model({data}: {data: any}) {
   const maxWeight = Math.max(...top.map((c: any) => Math.abs(c.weight)));
 
   const history = [
-    ...m.pilot_history.map((h: any) => ({...h, id: h.label})),
+    ...m.pilot_history.map((h: any) => ({ ...h, id: h.label })),
     {
       id: 'later',
       label: 'Oct 20, 28, 30 random windows, pilot model',
@@ -136,15 +154,16 @@ export function Model({data}: {data: any}) {
             A model tested on days it never saw
           </Heading>
           <Text as="p" color="secondary">
-            The question is narrow: from GPS up to this moment, will this bus need a second look in the next 15 minutes? Both models were
-            frozen before scoring {m.windows} random windows from 20, 28 and 30 October, of which {m.positives} needed follow-up.
+            The question is narrow: from GPS up to this moment, will this bus need a second look in
+            the next 15 minutes? Both models were frozen before scoring {m.windows} random windows
+            from 20, 28 and 30 October, of which {m.positives} needed follow-up.
           </Text>
         </Stack>
 
         <Stack className="model-grid" direction="horizontal" gap={0}>
           <figure className="chart pr-wrap">
             <PrChart
-              models={{pilot: m.pilot, random: m.random}}
+              models={{ pilot: m.pilot, random: m.random }}
               active={active}
               point={point}
               dwell={m.dwell_rule}
@@ -152,7 +171,12 @@ export function Model({data}: {data: any}) {
             />
           </figure>
           <Stack className="model-panel" gap={5}>
-            <SegmentedControl label="Model to inspect" value={active} onChange={choose} layout="fill">
+            <SegmentedControl
+              label="Model to inspect"
+              value={active}
+              onChange={choose}
+              layout="fill"
+            >
               <SegmentedControlItem value="random" label="Random-window" />
               <SegmentedControlItem value="pilot" label="Frozen pilot" />
             </SegmentedControl>
@@ -179,7 +203,9 @@ export function Model({data}: {data: any}) {
                   <dd>{dec(model.metrics.average_precision)}</dd>
                 </dl>
                 <table className="confusion">
-                  <caption className="visually-hidden">Confusion counts at the current threshold</caption>
+                  <caption className="visually-hidden">
+                    Confusion counts at the current threshold
+                  </caption>
                   <thead>
                     <tr>
                       <td />
@@ -217,8 +243,9 @@ export function Model({data}: {data: any}) {
           <Strip windows={model.windows} threshold={threshold} />
           <figcaption id="strip-cap">
             <Text type="supporting" color="secondary">
-              Each dot is one window, placed by score on a square-root scale. Amber dots are found cases, red dots missed ones, light dots
-              false flags. Moving the threshold trades one for the other.
+              Each dot is one window, placed by score on a square-root scale. Amber dots are found
+              cases, red dots missed ones, light dots false flags. Moving the threshold trades one
+              for the other.
             </Text>
           </figcaption>
         </figure>
@@ -227,7 +254,8 @@ export function Model({data}: {data: any}) {
           <Stack className="coef" gap={3}>
             <Heading level={3}>What the random-window model reads</Heading>
             <Text as="p" color="secondary">
-              Standardised logistic weights. A bus already sitting still at its anchor scores high; one far from its terminus scores low.
+              Standardised logistic weights. A bus already sitting still at its anchor scores high;
+              one far from its terminus scores low.
             </Text>
             <ol className="coef-list">
               {top.map((c: any) => (
@@ -258,18 +286,29 @@ export function Model({data}: {data: any}) {
               idKey="id"
               density="compact"
               columns={[
-                {key: 'label', header: 'Test set', width: proportional(3, {minWidth: 180})},
-                {key: 'cases', header: 'Cases', align: 'end'},
-                {key: 'positive', header: 'Positive', align: 'end'},
-                {key: 'ap', header: 'AP', align: 'end', renderCell: (r: any) => dec(r.ap)},
-                {key: 'precision', header: 'Precision', align: 'end', renderCell: (r: any) => pct(r.precision, 0)},
-                {key: 'recall', header: 'Recall', align: 'end', renderCell: (r: any) => pct(r.recall, 0)},
+                { key: 'label', header: 'Test set', width: proportional(3, { minWidth: 180 }) },
+                { key: 'cases', header: 'Cases', align: 'end' },
+                { key: 'positive', header: 'Positive', align: 'end' },
+                { key: 'ap', header: 'AP', align: 'end', renderCell: (r: any) => dec(r.ap) },
+                {
+                  key: 'precision',
+                  header: 'Precision',
+                  align: 'end',
+                  renderCell: (r: any) => pct(r.precision, 0),
+                },
+                {
+                  key: 'recall',
+                  header: 'Recall',
+                  align: 'end',
+                  renderCell: (r: any) => pct(r.recall, 0),
+                },
               ]}
             />
             <Text as="p" type="supporting" color="secondary">
-              The paired vehicle bootstrap ({m.bootstrap_resamples} resamples) puts the weighted gain in average precision over the pilot
-              model between {m.gain_interval[0]} and {m.gain_interval[1]}: likely better, not yet proven. The target is a GPS follow-up, not
-              a confirmed breakdown.
+              The paired vehicle bootstrap ({m.bootstrap_resamples} resamples) puts the weighted
+              gain in average precision over the pilot model between {m.gain_interval[0]} and{' '}
+              {m.gain_interval[1]}: likely better, not yet proven. The target is a GPS follow-up,
+              not a confirmed breakdown.
             </Text>
           </Stack>
         </Stack>

@@ -13,7 +13,10 @@ export const pct = (value: number, digits = 1) => `${(value * 100).toFixed(digit
 export const dec = (value: number, digits = 3) => value.toFixed(digits);
 
 /** Read a CSS custom property as [r, g, b] by painting it once. */
-export function cssRgb(name: string, element: Element = document.documentElement): [number, number, number] {
+export function cssRgb(
+  name: string,
+  element: Element = document.documentElement,
+): [number, number, number] {
   const value = getComputedStyle(element).getPropertyValue(name).trim();
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = 1;
@@ -48,5 +51,7 @@ export function confusionAt(windows: [number, number, string][], threshold: numb
 }
 
 export function usePrefersReducedMotion() {
-  return typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  return (
+    typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  );
 }

@@ -4,8 +4,8 @@ import '@fontsource-variable/doto/index.css';
 import '@fontsource-variable/golos-text/index.css';
 import './styles.css';
 
-import {createRoot, hydrateRoot} from 'react-dom/client';
-import {Page} from './Page';
+import { createRoot, hydrateRoot } from 'react-dom/client';
+import { Page } from './Page';
 
 const root = document.getElementById('root')!;
 const page = <Page data={JSON.parse(document.getElementById('analysis')!.textContent!)} />;

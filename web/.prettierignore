@@ -1,0 +1,13 @@
+# Built output, generated themes, saved data and prose are left exactly as written.
+dist/
+public/
+src/astryx-themes.js
+src/themes/sodium/sodium.css
+src/themes/sodium/sodium.css.d.ts
+src/themes/sodium/sodium.d.ts
+src/themes/sodium/sodium.js
+src/themes/sodium/sodium.variants.d.ts
+*.d.ts
+*.json
+*.md
+*.html
