@@ -10,7 +10,7 @@ const analysis = {
     if (!existsSync(file))
       throw new Error('web/public/data/analysis.json is missing. Run ebus web-export first.');
     const data = JSON.parse(readFileSync(file, 'utf8'));
-    data.hero.hours = data.hero.hours.map(({ cells, ...hour }) => hour);
+    data.hero.hours = data.hero.hours.map(({ cells: _cells, ...hour }) => hour);
     return [
       {
         tag: 'script',
