@@ -1,0 +1,261 @@
+/* Hallmark · shape: night-shift report, a map then the evidence ledger · genre: atmospheric · theme: custom · job: try · idea: "read a city's buses the way a night controller does: every fix a sodium-lit dot, every claim held until the trace can carry it" · vibe: "sodium street light on asphalt, destination-board figures"
+ * paper: oklch(16% 0.012 60) · accent: oklch(79% 0.155 70) · display: Doto · body: Golos Text · hero: a day of real GPS fixes replayed hour by hour as sodium light over Delhi · nav: wordmark and six section anchors · footer: four-part data footer · imagery: none, the data is the picture · signature: the October 28 time-lapse of 1,082,143 fixes
+ * axes: dark/pixel/warm · posture: full palette (asphalt field, sodium signal, brake-red seal, warm ink) · contrast: pass · fold: pass · v2.0.0 */
+/* Hallmark · pre-emit critique: P5 H4 E4 S5 R4 V5 · weakest: E, many custom SVG marks; each chart reads its colour from tokens and every motion has a still fallback */
+@import url('../tokens.css');
+@import url('../base.css');
+
+html {
+  background: var(--color-paper);
+  color-scheme: dark;
+  -webkit-tap-highlight-color: transparent;
+}
+a,
+button,
+[role='slider'] {
+  touch-action: manipulation;
+}
+main > section,
+main [id] {
+  scroll-margin-top: 5rem;
+}
+.skip-link {
+  position: absolute;
+  inset-inline-start: var(--space-md);
+  top: var(--space-xs);
+  padding: var(--space-xs) var(--space-sm);
+  background: var(--color-accent);
+  color: var(--color-accent-ink);
+  transform: translateY(-200%);
+}
+.skip-link:focus-visible {
+  transform: none;
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+body {
+  min-height: 100dvh;
+}
+code {
+  font-family: var(--font-code);
+  font-size: 0.92em;
+}
+
+.container {
+  max-width: var(--container);
+}
+
+/* Type */
+h1,
+h2 {
+  font-weight: 800;
+  letter-spacing: 0;
+  color: var(--color-ink);
+}
+h1 {
+  font-size: clamp(2.5rem, 3.6vw + 0.75rem, 4.5rem);
+  line-height: 1.02;
+  max-width: 13ch;
+}
+h2 {
+  font-size: clamp(2rem, 2.6vw + 1rem, 3.4rem);
+  line-height: 1.02;
+  max-width: 22ch;
+}
+h3 {
+  font-family: var(--font-body);
+  font-size: var(--text-lg);
+  font-weight: 600;
+  line-height: 1.25;
+}
+.figure-huge {
+  font-family: var(--font-display);
+  font-weight: 900;
+  font-size: clamp(7rem, 14vw, 13rem);
+  line-height: 0.8;
+  color: var(--color-brake);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Nav: the page as a bus route, one stop per section */
+.nav {
+  position: sticky;
+  top: 0;
+  z-index: var(--z-sticky-nav);
+  background: color-mix(in oklab, var(--color-paper) 90%, transparent);
+  backdrop-filter: blur(8px);
+  border-bottom: var(--rule-hair) solid var(--color-rule);
+}
+.nav-row {
+  min-height: 60px;
+}
+.wordmark {
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: var(--text-lg);
+  color: var(--color-accent);
+  text-decoration: none;
+  white-space: nowrap;
+}
+.route-nav {
+  flex: 1;
+  min-width: 0;
+  max-width: 46rem;
+}
+.route-line {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  position: relative;
+}
+.route-line::before {
+  content: '';
+  position: absolute;
+  left: 6px;
+  right: 6px;
+  top: 11px;
+  height: 2px;
+  background: var(--color-rule-strong);
+}
+.route-line li {
+  position: relative;
+}
+.route-line a {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-2xs);
+  padding-block: var(--space-2xs);
+  color: var(--color-muted);
+  text-decoration: none;
+  font-size: var(--text-xs);
+  transition: color var(--dur-short) var(--ease-out);
+}
+.route-line a:hover {
+  color: var(--color-ink);
+}
+.route-line .stop {
+  width: 14px;
+  height: 14px;
+  position: relative;
+}
+.route-line .stop circle {
+  fill: var(--color-paper);
+  stroke: var(--color-rule-strong);
+  stroke-width: 2;
+  transition:
+    fill var(--dur-short) var(--ease-out),
+    stroke var(--dur-short) var(--ease-out);
+}
+.route-line .passed .stop circle {
+  fill: var(--color-accent-dim);
+  stroke: var(--color-accent-dim);
+}
+.route-line .here .stop circle {
+  fill: var(--color-accent);
+  stroke: var(--color-accent);
+}
+.route-line .here a {
+  color: var(--color-ink);
+}
+.wordmark:focus-visible,
+.route-line a:focus-visible,
+.quiet-link:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 4px;
+}
+.wordmark:active,
+.route-line a:active,
+.quiet-link:active {
+  opacity: 0.7;
+}
+.quiet-link:disabled,
+.quiet-link[aria-disabled='true'] {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+@media (max-width: 60rem) {
+  .route-line span {
+    display: none;
+  }
+}
+@media (max-width: 40rem) {
+  .route-nav {
+    display: none;
+  }
+}
+
+/* Bands */
+.band {
+  padding-block: var(--section-gap-s);
+  border-top: var(--rule-hair) solid var(--color-rule);
+}
+.band-well {
+  background: var(--color-paper-2);
+  color: var(--color-ink);
+}
+.section-head {
+  max-width: 62rem;
+}
+.section-head p,
+.split-text p {
+  max-width: 60ch;
+}
+.split,
+.review-grid,
+.model-grid,
+.model-lower,
+.incident-grid,
+.ledger-grid,
+.gates-grid,
+.hero-grid,
+.footer-grid {
+  display: grid;
+  gap: var(--gap-columns);
+}
+.split {
+  grid-template-columns: minmax(0, 4fr) minmax(0, 8fr);
+  align-items: end;
+}
+.review-grid {
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  align-items: center;
+  column-gap: var(--space-2xl);
+}
+.ledger-grid {
+  grid-template-columns: minmax(0, 4fr) minmax(0, 8fr);
+  align-items: start;
+  column-gap: var(--space-2xl);
+}
+.model-grid {
+  grid-template-columns: minmax(0, 6fr) minmax(0, 5fr);
+  align-items: start;
+  column-gap: var(--space-2xl);
+}
+.model-lower {
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  column-gap: var(--space-2xl);
+}
+.incident-grid {
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  align-items: end;
+}
+.gates-grid {
+  grid-template-columns: minmax(0, 6fr) minmax(0, 6fr);
+  column-gap: var(--space-2xl);
+  align-items: start;
+}
+@media (max-width: 60rem) {
+  .split,
+  .review-grid,
+  .model-grid,
+  .model-lower,
+  .incident-grid,
+  .ledger-grid,
+  .gates-grid {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: var(--space-xl);
+  }
+}
